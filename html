@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webcam Tester & Diagnostics</title>
+    <style>
+        :root {
+            --bg-color: #121214;
+            --card-bg: #1e1e24;
+            --text-color: #e4e4e7;
+            --accent-color: #3b82f6;
+            --success-color: #10b981;
+            --error-color: #ef4444;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 2rem;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 768px) {
+            .layout {
+                grid-template-columns: 3fr 2fr;
+            }
+        }
+
+        .preview-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+        }
+
+        .video-container {
+            width: 100%;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        select, button {
+            padding: 10px 16px;
+            border-radius: 6px;
+            border: none;
+            font-size: 0.95rem;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        select {
+            flex-grow: 1;
+            background: #2d2d35;
+            color: var(--text-color);
+        }
+
+        button {
+            background: var(--accent-color);
+            color: white;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button.snap-btn {
+            background: var(--success-color);
+        }
+
+        .info-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+        }
+
+        .info-card h2 {
+            margin-top: 0;
+            font-size: 1.3rem;
+            border-bottom: 1px solid #2d2d35;
+            padding-bottom: 10px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #2d2d35;
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            color: #a1a1aa;
+        }
+
+        .stat-value {
+            font-family: monospace;
+            font-size: 1rem;
+        }
+
+        .status-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .status-active { background: rgba(16, 185, 129, 0.2); color: var(--success-color); }
+        .status-inactive { background: rgba(239, 68, 68, 0.2); color: var(--error-color); }
+
+        #gallery {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            width: 100%;
+        }
+
+        .thumbnail {
+            width: 100%;
+            border-radius: 6px;
+            border: 2px solid #2d2d35;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Camera Tester</h1>
+        <p>Test your webcam resolution, framerate, and hardware capabilities locally.</p>
+    </header>
+
+    <div class="layout">
+        <!-- Left Side: Camera Input -->
+        <div class="preview-card">
+            <div class="video-container">
+                <video id="webcam" autoplay playsinline muted></video>
+            </div>
+            <div class="controls">
+                <select id="cameraSelect">
+                    <option value="">Detecting cameras...</option>
+                </select>
+                <button class="snap-btn" id="snapBtn">Take Snapshot</button>
+            </div>
+        </div>
+
+        <!-- Right Side: Diagnostics & Specs -->
+        <div class="info-card">
+            <h2>Camera Diagnostics</h2>
+            
+            <div class="stat-row">
+                <span class="stat-label">Status</span>
+                <span class="stat-value"><span id="status" class="status-badge status-inactive">Off</span></span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Resolution</span>
+                <span class="stat-value" id="resolution">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Aspect Ratio</span>
+                <span class="stat-value" id="aspectRatio">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Live Frame Rate</span>
+                <span class="stat-value" id="fps">-</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Facing Mode</span>
+                <span class="stat-value" id="facingMode">-</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Snapshots Gallery -->
+    <div id="gallery"></div>
+</div>
+
+<script>
+    const video = document.getElementById('webcam');
+    const cameraSelect = document.getElementById('cameraSelect');
+    const snapBtn = document.getElementById('snapBtn');
+    const gallery = document.getElementById('gallery');
+    
+    // UI elements for stats
+    const statusEl = document.getElementById('status');
+    const resolutionEl = document.getElementById('resolution');
+    const aspectEl = document.getElementById('aspectRatio');
+    const fpsEl = document.getElementById('fps');
+    const facingEl = document.getElementById('facingMode');
+
+    let currentStream = null;
+    let fpsInterval = null;
+
+    // 1. Find all connected cameras
+    async function getCameras() {
+        try {
+            // Request temporary permission to read device labels accurately
+            await navigator.mediaDevices.getUserMedia({ video: true });
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoDevices = devices.filter(device => device.kind === 'videoinput');
+            
+            cameraSelect.innerHTML = '';
+            
+            if (videoDevices.length === 0) {
+                cameraSelect.innerHTML = '<option>No camera detected</option>';
+                return;
+            }
+
+            videoDevices.forEach((device, index) => {
+                const option = document.createElement('option');
+                option.value = device.deviceId;
+                option.text = device.label || `Camera ${index + 1}`;
+                cameraSelect.appendChild(option);
+            });
+
+            // Start the first detected camera automatically
+            startCamera(videoDevices[0].deviceId);
+        } catch (error) {
+            console.error('Error listing cameras:', error);
+            statusEl.textContent = 'Permission Denied';
+            statusEl.className = 'status-badge status-error';
+        }
+    }
+
+    // 2. Start streaming the selected camera
+    async function startCamera(deviceId) {
+        if (currentStream) {
+            currentStream.getTracks().forEach(track => track.stop());
+            clearInterval(fpsInterval);
+        }
+
+        const constraints = {
+            video: {
+                deviceId: deviceId ? { exact: deviceId } : undefined,
+                width: { ideal: 4096 }, // Try for highest possible resolution
+                height: { ideal: 2160 }
+            }
+        };
+
+        try {
+            currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+            video.srcObject = currentStream;
+            
+            statusEl.textContent = 'Active';
+            statusEl.className = 'status-badge status-active';
+            
+            // Wait for video to load metadata to read track capabilities
+            video.onloadedmetadata = () => {
+                updateTrackStats();
+            };
+        } catch (err) {
+            console.error('Error starting camera: ', err);
+            statusEl.textContent = 'Error';
+            statusEl.className = 'status-badge status-inactive';
+        }
+    }
+
+    // 3. Extract and display track settings
+    function updateTrackStats() {
+        const track = currentStream.getVideoTracks()[0];
+        const settings = track.getSettings();
+        
+        const width = settings.width || video.videoWidth;
+        const height = settings.height || video.videoHeight;
+        
+        resolutionEl.textContent = `${width} x ${height}`;
+        
+        // Calculate dynamic aspect ratio reduction
+        const gcd = (a, b) => b ? gcd(b, a % b) : a;
+        const divisor = gcd(width, height);
+        aspectEl.textContent = `${width/divisor}:${height/divisor} (${(width/height).toFixed(2)})`;
+        
+        facingEl.textContent = settings.facingMode || 'Unknown / Desktop';
+
+        // Calculate actual frame rate dynamically if supported, otherwise read setting
+        if (settings.frameRate) {
+            fpsEl.textContent = `${Math.round(settings.frameRate)} FPS`;
+        } else {
+            fpsEl.textContent = 'Calculating...';
+        }
+    }
+
+    // 4. Capture photo feature
+    snapBtn.addEventListener('click', () => {
+        if (!currentStream) return;
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        
+        const ctx = canvas.getContext('2d');
+        // Mirror image matching CSS if it's a front camera (optional, default standard frame capture)
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        const img = document.createElement('img');
+        img.src = canvas.toDataURL('image/png');
+        img.className = 'thumbnail';
+        
+        gallery.insertBefore(img, gallery.firstChild);
+    });
+
+    // Event listener for switching hardware cameras
+    cameraSelect.addEventListener('change', (e) => {
+        if (e.target.value) {
+            startCamera(e.target.value);
+        }
+    });
+
+    // Initialize on page load
+    window.addEventListener('DOMContentLoaded', getCameras);
+</script>
+
+</body>
+</html>
